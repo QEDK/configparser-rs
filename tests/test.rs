@@ -1049,3 +1049,20 @@ fn bool_getters_reject_unknown_values() -> Result<(), Box<dyn Error>> {
     assert!(config.getbool("s", "yes").is_err());
     Ok(())
 }
+
+#[test]
+fn custom_default_section_is_casefolded() -> Result<(), Box<dyn Error>> {
+    let mut config = Ini::new();
+    config.set_default_section("DEFAULT");
+    config.set_cascade_defaults(true);
+    config.read(String::from("d = dv\n[DEFAULT]\ne = ev\n[s]\nk = v"))?;
+
+    let mut sections = config.sections();
+    sections.sort();
+    assert_eq!(sections, vec![String::from("default"), String::from("s")]);
+    assert_eq!(config.get("s", "d"), Some(String::from("dv")));
+    assert_eq!(config.get("s", "e"), Some(String::from("ev")));
+    // A missing key in the default section used to recurse until the stack ran out.
+    assert_eq!(config.getint("default", "missing"), Ok(None));
+    Ok(())
+}
