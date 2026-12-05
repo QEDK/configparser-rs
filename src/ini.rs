@@ -375,7 +375,7 @@ impl Ini {
     ///
     ///```
     pub fn new_from_defaults(defaults: IniDefault) -> Ini {
-        Ini {
+        let mut ini = Ini {
             map: Map::new(),
             default_section: defaults.default_section,
             comment_symbols: defaults.comment_symbols,
@@ -386,7 +386,9 @@ impl Ini {
             multiline: defaults.multiline,
             enable_inline_comments: defaults.enable_inline_comments,
             cascade_defaults: defaults.cascade_defaults,
-        }
+        };
+        ini.fold_default_section();
+        ini
     }
 
     ///Fetches the defaults from the current `Ini` object and stores it as a `IniDefault` struct for usage elsewhere.
@@ -398,6 +400,7 @@ impl Ini {
     ///let default = config.defaults();
     ///```
     ///Returns an `IniDefault` object. Keep in mind that it will get borrowed since it has non-`Copy` types.
+    ///`default_section` is returned casefolded, the same way section names are stored, unless the parser is case-sensitive.
     pub fn defaults(&self) -> IniDefault {
         IniDefault {
             default_section: self.default_section.to_owned(),
@@ -437,9 +440,11 @@ impl Ini {
         self.multiline = defaults.multiline;
         self.enable_inline_comments = defaults.enable_inline_comments;
         self.cascade_defaults = defaults.cascade_defaults;
+        self.fold_default_section();
     }
 
     ///Sets the default section header to the defined string (the default is `default`).
+    ///Like every other section name, it is casefolded unless the parser is case-sensitive.
     ///It must be set before `load()` or `read()` is called in order to take effect.
     ///## Example
     ///```rust
@@ -453,6 +458,7 @@ impl Ini {
     ///Returns nothing.
     pub fn set_default_section(&mut self, section: &str) {
         self.default_section = section.to_owned();
+        self.fold_default_section();
     }
 
     ///Sets the default comment symbols to the defined character slice (the defaults are `;` and `#`).
@@ -969,6 +975,14 @@ impl Ini {
         } else {
             Cow::Owned(val.to_lowercase())
         }
+    }
+
+    ///Section names are stored casefolded, so the default section name has to be
+    ///folded the same way. Otherwise a configured name like `DEFAULT` never matches
+    ///the stored section, and the cascade in the getters recurses on itself.
+    fn fold_default_section(&mut self) {
+        let folded = self.casefold(&self.default_section).into_owned();
+        self.default_section = folded;
     }
 
     fn autocase<'a>(&self, section: &'a str, key: &'a str) -> (Cow<'a, str>, Cow<'a, str>) {
