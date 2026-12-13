@@ -375,7 +375,7 @@ impl Ini {
     ///
     ///```
     pub fn new_from_defaults(defaults: IniDefault) -> Ini {
-        Ini {
+        let mut ini = Ini {
             map: Map::new(),
             default_section: defaults.default_section,
             comment_symbols: defaults.comment_symbols,
@@ -386,7 +386,10 @@ impl Ini {
             multiline: defaults.multiline,
             enable_inline_comments: defaults.enable_inline_comments,
             cascade_defaults: defaults.cascade_defaults,
-        }
+        };
+        // parse() folds every header, so the default section has to match
+        ini.default_section = ini.casefold(&ini.default_section).into_owned();
+        ini
     }
 
     ///Fetches the defaults from the current `Ini` object and stores it as a `IniDefault` struct for usage elsewhere.
@@ -428,7 +431,6 @@ impl Ini {
     ///```
     ///Returns nothing.
     pub fn load_defaults(&mut self, defaults: IniDefault) {
-        self.default_section = defaults.default_section;
         self.comment_symbols = defaults.comment_symbols;
         self.inline_comment_symbols = defaults.inline_comment_symbols;
         self.delimiters = defaults.delimiters;
@@ -437,10 +439,13 @@ impl Ini {
         self.multiline = defaults.multiline;
         self.enable_inline_comments = defaults.enable_inline_comments;
         self.cascade_defaults = defaults.cascade_defaults;
+        // after case_sensitive, which decides whether the name is folded
+        self.set_default_section(&defaults.default_section);
     }
 
     ///Sets the default section header to the defined string (the default is `default`).
     ///It must be set before `load()` or `read()` is called in order to take effect.
+    ///Like any other section name, it is stored in lowercase unless the `Ini` is case-sensitive.
     ///## Example
     ///```rust
     ///use configparser::ini::Ini;
@@ -452,7 +457,7 @@ impl Ini {
     ///```
     ///Returns nothing.
     pub fn set_default_section(&mut self, section: &str) {
-        self.default_section = section.to_owned();
+        self.default_section = self.casefold(section).into_owned();
     }
 
     ///Sets the default comment symbols to the defined character slice (the defaults are `;` and `#`).

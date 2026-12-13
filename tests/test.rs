@@ -1049,3 +1049,51 @@ fn bool_getters_reject_unknown_values() -> Result<(), Box<dyn Error>> {
     assert!(config.getbool("s", "yes").is_err());
     Ok(())
 }
+
+#[test]
+fn uppercase_default_section_is_casefolded() -> Result<(), Box<dyn Error>> {
+    use configparser::ini::IniDefault;
+
+    const INPUT: &str = "top = 1\n[DEFAULT]\nn = 5\n[s]\nk = v";
+
+    let mut defaults = IniDefault::default();
+    defaults.default_section = String::from("DEFAULT");
+    defaults.cascade_defaults = true;
+
+    let mut via_setter = Ini::new();
+    via_setter.set_default_section("DEFAULT");
+    via_setter.set_cascade_defaults(true);
+
+    let mut via_load = Ini::new();
+    via_load.load_defaults(defaults.clone());
+
+    for mut config in [
+        via_setter,
+        via_load,
+        Ini::new_from_defaults(defaults.clone()),
+    ] {
+        config.read(String::from(INPUT))?;
+        assert_eq!(config.sections().len(), 2);
+        assert_eq!(config.get("s", "top"), Some(String::from("1")));
+        assert_eq!(config.get("s", "n"), Some(String::from("5")));
+        assert_eq!(config.getint("s", "n"), Ok(Some(5)));
+        // a miss used to recurse until the stack overflowed
+        assert_eq!(config.getint("s", "missing"), Ok(None));
+        assert_eq!(config.getuint("s", "missing"), Ok(None));
+        assert_eq!(config.getfloat("s", "missing"), Ok(None));
+        assert_eq!(config.getbool("s", "missing"), Ok(None));
+        assert_eq!(config.getboolcoerce("s", "missing"), Ok(None));
+        assert!(!config.writes().contains("[default]"));
+    }
+
+    // case-sensitive keeps the name as given, even when loaded over a case-insensitive Ini
+    defaults.case_sensitive = true;
+    let mut cs = Ini::new();
+    cs.load_defaults(defaults.clone());
+    cs.read(String::from(INPUT))?;
+    assert_eq!(cs.defaults(), defaults);
+    assert_eq!(cs.sections().len(), 2);
+    assert_eq!(cs.get("s", "n"), Some(String::from("5")));
+
+    Ok(())
+}
