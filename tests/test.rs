@@ -622,6 +622,34 @@ Key3 = another value
 
 #[test]
 #[cfg(feature = "indexmap")]
+fn pretty_writes_blank_lines_with_late_default_section() -> Result<(), Box<dyn Error>> {
+    // The default section is written first even when it appears
+    // after other sections in the file. Blank lines must separate
+    // every pair of written sections exactly once.
+    let mut config = Ini::new();
+    config.read(
+        "[first]
+a=1
+[default]
+b=2
+[second]
+c=3
+"
+        .to_owned(),
+    )?;
+
+    let mut write_options = WriteOptions::default();
+    write_options.blank_lines_between_sections = 1;
+    assert_eq!(
+        config.pretty_writes(&write_options),
+        "b=2\n\n[first]\na=1\n\n[second]\nc=3\n"
+    );
+
+    Ok(())
+}
+
+#[test]
+#[cfg(feature = "indexmap")]
 #[cfg(feature = "tokio")]
 fn pretty_write_result_is_formatted_correctly() -> Result<(), Box<dyn Error>> {
     use configparser::ini::IniDefault;
