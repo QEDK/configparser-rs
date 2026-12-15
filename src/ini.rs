@@ -996,17 +996,14 @@ impl Ini {
     ///Returns `Some(value)` of type `String` if value is found or else returns `None`.
     pub fn get(&self, section: &str, key: &str) -> Option<String> {
         let (section, key) = self.autocase(section, key);
-        let val = self
-            .map
-            .get(&*section)
-            .and_then(|secmap| secmap.get(&*key))
-            .and_then(Clone::clone);
-
-        if val.is_none() && self.cascade_defaults {
-            return self.map.get(&self.default_section)?.get(&*key)?.clone();
+        match self.map.get(&*section).and_then(|secmap| secmap.get(&*key)) {
+            // A valueless key is present, so it does not cascade.
+            Some(val) => val.clone(),
+            None if self.cascade_defaults => {
+                self.map.get(&self.default_section)?.get(&*key)?.clone()
+            }
+            None => None,
         }
-
-        val
     }
 
     ///Parses the stored value from the key stored in the defined section to a `bool`.
@@ -1028,6 +1025,8 @@ impl Ini {
             Some(Some(inner)) if inner.eq_ignore_ascii_case("true") => Ok(Some(true)),
             Some(Some(inner)) if inner.eq_ignore_ascii_case("false") => Ok(Some(false)),
             Some(Some(_)) => Err("provided string was not `true` or `false`".to_owned()),
+            // A valueless key is present, so it does not cascade.
+            Some(None) => Ok(None),
             _ => {
                 if self.cascade_defaults && section != self.default_section {
                     return self.getbool(&self.default_section, &key);
@@ -1072,6 +1071,8 @@ impl Ini {
                     ))
                 }
             }
+            // A valueless key is present, so it does not cascade.
+            Some(None) => Ok(None),
             _ => {
                 if self.cascade_defaults && section != self.default_section {
                     return self.getboolcoerce(&self.default_section, &key);
@@ -1100,6 +1101,8 @@ impl Ini {
                 Err(why) => Err(why.to_string()),
                 Ok(int) => Ok(Some(int)),
             },
+            // A valueless key is present, so it does not cascade.
+            Some(None) => Ok(None),
             _ => {
                 if self.cascade_defaults && section != self.default_section {
                     return self.getint(&self.default_section, &key);
@@ -1128,6 +1131,8 @@ impl Ini {
                 Err(why) => Err(why.to_string()),
                 Ok(uint) => Ok(Some(uint)),
             },
+            // A valueless key is present, so it does not cascade.
+            Some(None) => Ok(None),
             _ => {
                 if self.cascade_defaults && section != self.default_section {
                     return self.getuint(&self.default_section, &key);
@@ -1156,6 +1161,8 @@ impl Ini {
                 Err(why) => Err(why.to_string()),
                 Ok(float) => Ok(Some(float)),
             },
+            // A valueless key is present, so it does not cascade.
+            Some(None) => Ok(None),
             _ => {
                 if self.cascade_defaults && section != self.default_section {
                     return self.getfloat(&self.default_section, &key);

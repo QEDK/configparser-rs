@@ -540,6 +540,40 @@ fallback_float = -1.1
 }
 
 #[test]
+fn test_cascade_defaults_valueless_key() -> Result<(), Box<dyn Error>> {
+    use configparser::ini::IniDefault;
+
+    let mut parser_options = IniDefault::default();
+    parser_options.cascade_defaults = true;
+
+    let mut config = Ini::new_from_defaults(parser_options);
+    config.read(
+        "[DEFAULT]
+fallback_str = fallback value
+fallback_bool = true
+fallback_int = -42
+
+[section]
+fallback_str
+fallback_bool
+fallback_int
+"
+        .to_owned(),
+    )?;
+
+    // A valueless key is present in the section, so it must not
+    // fall back to the value from the default section.
+    assert_eq!(config.get("section", "fallback_str"), None);
+    assert_eq!(config.getbool("section", "fallback_bool"), Ok(None));
+    assert_eq!(config.getboolcoerce("section", "fallback_bool"), Ok(None));
+    assert_eq!(config.getint("section", "fallback_int"), Ok(None));
+    assert_eq!(config.getuint("section", "fallback_int"), Ok(None));
+    assert_eq!(config.getfloat("section", "fallback_int"), Ok(None));
+
+    Ok(())
+}
+
+#[test]
 #[cfg(feature = "indexmap")]
 fn sort_on_write() -> Result<(), Box<dyn Error>> {
     let mut config = Ini::new_cs();
