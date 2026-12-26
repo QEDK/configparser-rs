@@ -884,6 +884,9 @@ impl Ini {
         let mut current_indent = 0usize;
         let mut blank_lines = 0usize;
 
+        // a leading UTF-8 byte order mark is not part of the content
+        let input = input.strip_prefix('\u{feff}').unwrap_or(&input);
+
         for (num, raw_line) in (1..).zip(input.lines()) {
             let line = raw_line.trim();
 

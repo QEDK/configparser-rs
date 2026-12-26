@@ -1097,3 +1097,22 @@ fn uppercase_default_section_is_casefolded() -> Result<(), Box<dyn Error>> {
 
     Ok(())
 }
+
+#[test]
+fn leading_utf8_bom_is_ignored() -> Result<(), Box<dyn Error>> {
+    // editors on Windows commonly prepend a BOM; it must not become part of the first section or key
+    let mut config = Ini::new();
+    config.read(String::from("\u{feff}[sec]\nk=v\n"))?;
+    assert_eq!(config.sections(), vec![String::from("sec")]);
+    assert_eq!(config.get("sec", "k"), Some(String::from("v")));
+
+    let mut config = Ini::new();
+    config.read(String::from("\u{feff}k=v\n[s]\na=b"))?;
+    assert_eq!(config.get("default", "k"), Some(String::from("v")));
+
+    let mut config = Ini::new();
+    config.load_from_stream("\u{feff}; comment\n[s]\na=b".as_bytes())?;
+    assert_eq!(config.get_map_ref().len(), 1);
+    assert_eq!(config.get("s", "a"), Some(String::from("b")));
+    Ok(())
+}
