@@ -650,6 +650,22 @@ c=3
 
 #[test]
 #[cfg(feature = "indexmap")]
+fn pretty_writes_no_blank_line_after_empty_default_section() -> Result<(), Box<dyn Error>> {
+    // An empty default section writes nothing, so there is nothing
+    // to separate the first section from.
+    let mut config = Ini::new();
+    config.read("[default]\n[first]\na=1\n".to_owned())?;
+    assert!(config.sections().contains(&"default".to_owned()));
+
+    let mut write_options = WriteOptions::default();
+    write_options.blank_lines_between_sections = 1;
+    assert_eq!(config.pretty_writes(&write_options), "[first]\na=1\n");
+
+    Ok(())
+}
+
+#[test]
+#[cfg(feature = "indexmap")]
 #[cfg(feature = "tokio")]
 fn pretty_write_result_is_formatted_correctly() -> Result<(), Box<dyn Error>> {
     use configparser::ini::IniDefault;
