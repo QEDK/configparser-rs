@@ -838,6 +838,10 @@ impl Ini {
         let line_endings = LINE_ENDING.repeat(write_options.blank_lines_between_sections);
         let mut out = String::new();
 
+        // The default section is written first, wherever it sits in
+        // the map, so blank lines are based on what has actually
+        // been written rather than on iteration position.
+        let mut wrote_section = false;
         if let Some(defaultmap) = self.map.get(&self.default_section) {
             unparse_key_values(
                 &mut out,
@@ -846,14 +850,14 @@ impl Ini {
                 write_options.space_around_delimiters,
                 write_options.multiline_line_indentation,
             );
+            wrote_section = !defaultmap.is_empty();
         }
 
-        let mut is_first = true;
         for (section, secmap) in self.map.iter() {
-            if !is_first {
-                out.push_str(line_endings.as_ref());
-            }
             if section != &self.default_section {
+                if wrote_section {
+                    out.push_str(line_endings.as_ref());
+                }
                 write!(out, "[{}]", section).unwrap();
                 out.push_str(LINE_ENDING);
                 unparse_key_values(
@@ -863,8 +867,8 @@ impl Ini {
                     write_options.space_around_delimiters,
                     write_options.multiline_line_indentation,
                 );
+                wrote_section = true;
             }
-            is_first = false;
         }
         out
     }
